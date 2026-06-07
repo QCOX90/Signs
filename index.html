@@ -3,13 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Memphis 22 Stop Route</title>
+  <title>Memphis Stop-to-Stop Route</title>
 
-  <!-- Leaflet -->
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-  />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
   <style>
     * {
@@ -45,7 +41,7 @@
 
     .layout {
       display: grid;
-      grid-template-columns: 390px 1fr;
+      grid-template-columns: 430px 1fr;
       gap: 12px;
       padding: 12px;
       height: calc(100vh - 68px);
@@ -95,16 +91,28 @@
       cursor: pointer;
     }
 
-    button.secondary,
-    .btn.secondary {
+    button.secondary {
       background: #444;
     }
 
-    button.light,
-    .btn.light {
+    button.light {
       background: #eee;
       color: #111;
       border: 1px solid #ccc;
+    }
+
+    button.complete {
+      background: #047857;
+    }
+
+    button.undo {
+      background: #b45309;
+    }
+
+    button:disabled {
+      background: #ccc;
+      color: #777;
+      cursor: not-allowed;
     }
 
     .status {
@@ -114,57 +122,68 @@
       margin-top: 8px;
     }
 
-    ol {
-      padding-left: 25px;
-      margin: 0;
-    }
-
-    li {
-      padding: 8px 0;
-      border-bottom: 1px solid #eee;
-      font-size: 14px;
-      line-height: 1.3;
-    }
-
-    li:last-child {
-      border-bottom: none;
-    }
-
-    .qr-section {
-      background: white;
-      margin: 12px;
-      padding: 16px;
-      border-radius: 14px;
+    .route-leg {
       border: 1px solid #ddd;
-    }
-
-    .qr-box {
-      display: flex;
-      gap: 18px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    #qrcode {
-      background: white;
-      padding: 10px;
-      border-radius: 10px;
-      border: 1px solid #ddd;
-    }
-
-    .google-embed {
-      background: white;
-      margin: 12px;
-      padding: 16px;
-      border-radius: 14px;
-      border: 1px solid #ddd;
-    }
-
-    .google-embed iframe {
-      width: 100%;
-      height: 350px;
-      border: 0;
       border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 10px;
+      background: #fafafa;
+    }
+
+    .route-leg.active {
+      border: 2px solid #2563eb;
+      background: #eff6ff;
+    }
+
+    .route-leg.done {
+      background: #ecfdf5;
+      border-color: #047857;
+      opacity: 0.9;
+    }
+
+    .route-leg h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+    }
+
+    .route-leg p {
+      margin: 4px 0;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .from-to {
+      display: grid;
+      grid-template-columns: 45px 1fr;
+      gap: 6px;
+      margin: 6px 0;
+    }
+
+    .label {
+      font-weight: bold;
+      color: #555;
+    }
+
+    .done-label {
+      display: inline-block;
+      background: #047857;
+      color: white;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: bold;
+      margin-left: 6px;
+    }
+
+    .active-label {
+      display: inline-block;
+      background: #2563eb;
+      color: white;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: bold;
+      margin-left: 6px;
     }
 
     .marker-number {
@@ -182,6 +201,30 @@
       box-shadow: 0 2px 8px rgba(0,0,0,0.35);
     }
 
+    .marker-complete {
+      background: #047857;
+    }
+
+    .marker-active {
+      background: #2563eb;
+    }
+
+    .qr-section {
+      background: white;
+      margin: 12px;
+      padding: 16px;
+      border-radius: 14px;
+      border: 1px solid #ddd;
+    }
+
+    #qrcode {
+      background: white;
+      display: inline-block;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #ddd;
+    }
+
     @media (max-width: 900px) {
       .layout {
         display: block;
@@ -190,15 +233,14 @@
 
       .sidebar {
         margin-bottom: 12px;
-        max-height: none;
       }
 
       .scroll-area {
-        max-height: 320px;
+        max-height: 420px;
       }
 
       #map {
-        height: 60vh;
+        height: 62vh;
         min-height: 420px;
       }
     }
@@ -207,25 +249,25 @@
 
 <body>
   <header>
-    <h1>Memphis 22 Stop Route</h1>
-    <p>Leaflet route map with all stops prefilled. QR code opens this Leaflet route page.</p>
+    <h1>Memphis Stop-to-Stop Route</h1>
+    <p>Leaflet map only. Complete each route leg as you go.</p>
   </header>
 
   <div class="layout">
     <aside class="sidebar">
       <div class="controls">
         <button onclick="loadRoute()">Load Leaflet Route</button>
-        <button class="secondary" onclick="fitRoute()">Fit Route on Map</button>
-        <a class="btn light" href="#qr">View QR Code</a>
+        <button class="secondary" onclick="fitAll()">Fit Full Route</button>
+        <button class="light" onclick="resetCompleted()">Reset Completed Stops</button>
 
         <div id="status" class="status">
-          Tap <b>Load Leaflet Route</b>. It will geocode the addresses, place the numbered markers, and draw the route.
+          Tap <b>Load Leaflet Route</b>. It will place the points and build each stop-to-stop route.
         </div>
       </div>
 
       <div class="scroll-area">
-        <h3 style="margin-top:0;">Stop Order</h3>
-        <ol id="stopList"></ol>
+        <h3 style="margin-top:0;">Route Legs</h3>
+        <div id="routeLegs"></div>
       </div>
     </aside>
 
@@ -234,40 +276,15 @@
     </main>
   </div>
 
-  <section id="qr" class="qr-section">
+  <section class="qr-section">
     <h2 style="margin-top:0;">QR Code for This Leaflet Route</h2>
-    <div class="qr-box">
-      <div id="qrcode"></div>
-      <div>
-        <p>
-          This QR code opens this exact GitHub Pages route page.
-        </p>
-        <p style="color:#555;font-size:14px;">
-          After you upload this as <b>index.html</b> and open the live GitHub Pages link,
-          the QR code will automatically use that live link.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <section class="google-embed">
-    <h2 style="margin-top:0;">Google Map Embed</h2>
+    <div id="qrcode"></div>
     <p style="color:#555;font-size:14px;">
-      This is only an embedded reference map. The actual route above is Leaflet.
+      Once this is live on GitHub Pages, this QR code opens this exact Leaflet route page.
     </p>
-
-    <iframe
-      loading="lazy"
-      allowfullscreen
-      referrerpolicy="no-referrer-when-downgrade"
-      src="https://www.google.com/maps?q=Memphis,TN&output=embed">
-    </iframe>
   </section>
 
-  <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-  <!-- QR Code JS -->
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 
   <script>
@@ -297,9 +314,21 @@
     ];
 
     let map;
-    let markers = [];
-    let routeLayer = null;
     let coordinates = [];
+    let markers = [];
+    let legLayers = [];
+    let activeLegIndex = 0;
+
+    const storageKey = "memphis-route-completed-legs";
+
+    function getCompletedLegs() {
+      const saved = localStorage.getItem(storageKey);
+      return saved ? JSON.parse(saved) : [];
+    }
+
+    function saveCompletedLegs(completed) {
+      localStorage.setItem(storageKey, JSON.stringify(completed));
+    }
 
     function setStatus(message) {
       document.getElementById("status").innerHTML = message;
@@ -313,14 +342,7 @@
         attribution: "&copy; OpenStreetMap contributors"
       }).addTo(map);
 
-      const stopList = document.getElementById("stopList");
-
-      stops.forEach((stop, index) => {
-        const li = document.createElement("li");
-        li.innerHTML = `<b>${index + 1}.</b> ${stop}`;
-        stopList.appendChild(li);
-      });
-
+      buildRouteLegList();
       buildQRCode();
     }
 
@@ -328,20 +350,81 @@
       const qrContainer = document.getElementById("qrcode");
       qrContainer.innerHTML = "";
 
-      const currentPageUrl = window.location.href;
-
       new QRCode(qrContainer, {
-        text: currentPageUrl,
+        text: window.location.href,
         width: 240,
         height: 240,
         correctLevel: QRCode.CorrectLevel.M
       });
     }
 
-    function makeNumberIcon(number) {
+    function buildRouteLegList() {
+      const container = document.getElementById("routeLegs");
+      container.innerHTML = "";
+
+      const completed = getCompletedLegs();
+
+      activeLegIndex = 0;
+      for (let i = 0; i < stops.length - 1; i++) {
+        if (!completed.includes(i)) {
+          activeLegIndex = i;
+          break;
+        }
+      }
+
+      for (let i = 0; i < stops.length - 1; i++) {
+        const isDone = completed.includes(i);
+        const isActive = i === activeLegIndex && !isDone;
+
+        const div = document.createElement("div");
+        div.className = "route-leg";
+        if (isDone) div.classList.add("done");
+        if (isActive) div.classList.add("active");
+
+        div.innerHTML = `
+          <h3>
+            Route ${i + 1}: Stop ${i + 1} → Stop ${i + 2}
+            ${isDone ? '<span class="done-label">Complete</span>' : ''}
+            ${isActive ? '<span class="active-label">Current</span>' : ''}
+          </h3>
+
+          <div class="from-to">
+            <div class="label">From:</div>
+            <div>${stops[i]}</div>
+          </div>
+
+          <div class="from-to">
+            <div class="label">To:</div>
+            <div>${stops[i + 1]}</div>
+          </div>
+
+          <button class="secondary" onclick="focusLeg(${i})">View This Route</button>
+
+          ${
+            isDone
+              ? `<button class="undo" onclick="undoLeg(${i})">Undo Complete</button>`
+              : `<button class="complete" onclick="completeLeg(${i})">Complete Route ${i + 1}</button>`
+          }
+        `;
+
+        container.appendChild(div);
+      }
+    }
+
+    function makeNumberIcon(number, type = "normal") {
+      let extraClass = "";
+
+      if (type === "complete") {
+        extraClass = "marker-complete";
+      }
+
+      if (type === "active") {
+        extraClass = "marker-active";
+      }
+
       return L.divIcon({
         className: "",
-        html: `<div class="marker-number">${number}</div>`,
+        html: `<div class="marker-number ${extraClass}">${number}</div>`,
         iconSize: [30, 30],
         iconAnchor: [15, 15],
         popupAnchor: [0, -15]
@@ -380,128 +463,246 @@
     }
 
     async function loadRoute() {
-      setStatus("Clearing old route...");
-
-      markers.forEach(marker => map.removeLayer(marker));
-      markers = [];
-
-      if (routeLayer) {
-        map.removeLayer(routeLayer);
-        routeLayer = null;
-      }
-
-      coordinates = [];
-
       try {
+        setStatus("Loading route...");
+
+        markers.forEach(marker => map.removeLayer(marker));
+        markers = [];
+
+        legLayers.forEach(layer => map.removeLayer(layer));
+        legLayers = [];
+
+        coordinates = [];
+
         for (let i = 0; i < stops.length; i++) {
-          setStatus(`Geocoding stop ${i + 1} of ${stops.length}<br>${stops[i]}`);
+          setStatus(`Finding Stop ${i + 1} of ${stops.length}<br>${stops[i]}`);
 
           const result = await geocodeAddress(stops[i]);
-
           coordinates.push([result.lat, result.lon]);
-
-          const marker = L.marker([result.lat, result.lon], {
-            icon: makeNumberIcon(i + 1)
-          }).addTo(map);
-
-          marker.bindPopup(`
-            <b>Stop ${i + 1}</b><br>
-            ${stops[i]}
-          `);
-
-          markers.push(marker);
 
           await sleep(900);
         }
 
-        await drawRouteLine();
-        fitRoute();
+        drawMarkers();
+        await drawAllLegs();
+        updateMapStyles();
+        fitAll();
+
+        setStatus(`
+          <b>Route loaded.</b><br>
+          Each route is shown from one stop to the next. Tap Complete when each section is done.
+        `);
 
       } catch (error) {
         console.error(error);
-        setStatus(
-          "Something blocked the geocoding or route loading. Make sure you opened the GitHub Pages live link, not just a local file preview."
-        );
+        setStatus("Something blocked the Leaflet route from loading. Make sure you are using the live GitHub Pages link and have internet.");
       }
     }
 
-    async function drawRouteLine() {
-      if (coordinates.length < 2) {
-        setStatus("Not enough stops loaded to draw a route.");
+    function drawMarkers() {
+      const completed = getCompletedLegs();
+
+      markers.forEach(marker => map.removeLayer(marker));
+      markers = [];
+
+      for (let i = 0; i < coordinates.length; i++) {
+        let type = "normal";
+
+        if (i === activeLegIndex || i === activeLegIndex + 1) {
+          type = "active";
+        }
+
+        if (i > 0 && completed.includes(i - 1)) {
+          type = "complete";
+        }
+
+        const marker = L.marker(coordinates[i], {
+          icon: makeNumberIcon(i + 1, type)
+        }).addTo(map);
+
+        marker.bindPopup(`
+          <b>Stop ${i + 1}</b><br>
+          ${stops[i]}
+        `);
+
+        markers.push(marker);
+      }
+    }
+
+    async function drawAllLegs() {
+      legLayers.forEach(layer => map.removeLayer(layer));
+      legLayers = [];
+
+      for (let i = 0; i < coordinates.length - 1; i++) {
+        setStatus(`Drawing Route ${i + 1}: Stop ${i + 1} → Stop ${i + 2}`);
+
+        const start = coordinates[i];
+        const end = coordinates[i + 1];
+
+        const osrmUrl =
+          `https://router.project-osrm.org/route/v1/driving/${start[1]},${start[0]};${end[1]},${end[0]}?overview=full&geometries=geojson&steps=false`;
+
+        try {
+          const response = await fetch(osrmUrl);
+          const data = await response.json();
+
+          if (!data.routes || data.routes.length === 0) {
+            throw new Error("No route found");
+          }
+
+          const route = data.routes[0];
+
+          const layer = L.geoJSON(route.geometry, {
+            style: getLegStyle(i)
+          }).addTo(map);
+
+          layer.bindPopup(`
+            <b>Route ${i + 1}</b><br>
+            Stop ${i + 1} → Stop ${i + 2}<br>
+            ${(route.distance / 1609.344).toFixed(1)} miles<br>
+            ${Math.round(route.duration / 60)} minutes
+          `);
+
+          legLayers.push(layer);
+
+        } catch (error) {
+          const layer = L.polyline([start, end], getLegStyle(i)).addTo(map);
+          legLayers.push(layer);
+        }
+
+        await sleep(250);
+      }
+    }
+
+    function getLegStyle(index) {
+      const completed = getCompletedLegs();
+
+      if (completed.includes(index)) {
+        return {
+          color: "#047857",
+          weight: 6,
+          opacity: 0.85
+        };
+      }
+
+      if (index === activeLegIndex) {
+        return {
+          color: "#2563eb",
+          weight: 7,
+          opacity: 1
+        };
+      }
+
+      return {
+        color: "#9ca3af",
+        weight: 4,
+        opacity: 0.55
+      };
+    }
+
+    function updateMapStyles() {
+      const completed = getCompletedLegs();
+
+      activeLegIndex = 0;
+      for (let i = 0; i < stops.length - 1; i++) {
+        if (!completed.includes(i)) {
+          activeLegIndex = i;
+          break;
+        }
+      }
+
+      for (let i = 0; i < legLayers.length; i++) {
+        if (legLayers[i].setStyle) {
+          legLayers[i].setStyle(getLegStyle(i));
+        }
+      }
+
+      drawMarkers();
+      buildRouteLegList();
+    }
+
+    function completeLeg(index) {
+      const completed = getCompletedLegs();
+
+      if (!completed.includes(index)) {
+        completed.push(index);
+      }
+
+      completed.sort((a, b) => a - b);
+      saveCompletedLegs(completed);
+
+      updateMapStyles();
+
+      const nextIndex = index + 1;
+
+      if (nextIndex < stops.length - 1) {
+        focusLeg(nextIndex);
+        setStatus(`Route ${index + 1} complete. Current route is now Route ${nextIndex + 1}.`);
+      } else {
+        fitAll();
+        setStatus("<b>All route legs are complete.</b>");
+      }
+    }
+
+    function undoLeg(index) {
+      let completed = getCompletedLegs();
+      completed = completed.filter(item => item !== index);
+      saveCompletedLegs(completed);
+
+      updateMapStyles();
+      focusLeg(index);
+
+      setStatus(`Route ${index + 1} marked incomplete again.`);
+    }
+
+    function focusLeg(index) {
+      if (!coordinates[index] || !coordinates[index + 1]) {
+        setStatus("Load the route first, then tap View This Route.");
         return;
       }
 
-      setStatus("Drawing route line...");
+      const items = [];
 
-      const osrmCoordinates = coordinates
-        .map(coord => `${coord[1]},${coord[0]}`)
-        .join(";");
+      if (legLayers[index]) {
+        items.push(legLayers[index]);
+      }
 
-      const osrmUrl =
-        `https://router.project-osrm.org/route/v1/driving/${osrmCoordinates}?overview=full&geometries=geojson&steps=false`;
+      if (markers[index]) {
+        items.push(markers[index]);
+      }
 
-      try {
-        const response = await fetch(osrmUrl);
-        const data = await response.json();
+      if (markers[index + 1]) {
+        items.push(markers[index + 1]);
+      }
 
-        if (!data.routes || data.routes.length === 0) {
-          throw new Error("No route found.");
-        }
+      const group = L.featureGroup(items);
+      map.fitBounds(group.getBounds().pad(0.25));
 
-        const route = data.routes[0];
-
-        routeLayer = L.geoJSON(route.geometry, {
-          style: {
-            color: "#2563eb",
-            weight: 5,
-            opacity: 0.85
-          }
-        }).addTo(map);
-
-        const miles = route.distance / 1609.344;
-        const minutes = route.duration / 60;
-
-        setStatus(`
-          <b>Leaflet route loaded.</b><br>
-          Approximate route: ${miles.toFixed(1)} miles / ${Math.round(minutes)} minutes before stop time.
-          <br><br>
-          This uses OpenStreetMap/OSRM, so live traffic is not included.
-        `);
-
-      } catch (error) {
-        console.error(error);
-
-        const line = L.polyline(coordinates, {
-          color: "#2563eb",
-          weight: 5,
-          opacity: 0.85
-        }).addTo(map);
-
-        routeLayer = line;
-
-        setStatus(`
-          Markers loaded, but OSRM route drawing was blocked.
-          A basic straight-line route was drawn instead.
-        `);
+      if (legLayers[index]) {
+        legLayers[index].openPopup();
       }
     }
 
-    function fitRoute() {
-      const groupItems = [];
+    function fitAll() {
+      const items = [];
 
-      markers.forEach(marker => groupItems.push(marker));
+      markers.forEach(marker => items.push(marker));
+      legLayers.forEach(layer => items.push(layer));
 
-      if (routeLayer) {
-        groupItems.push(routeLayer);
-      }
-
-      if (groupItems.length === 0) {
+      if (items.length === 0) {
         map.setView([35.1175, -89.9711], 12);
         return;
       }
 
-      const group = L.featureGroup(groupItems);
+      const group = L.featureGroup(items);
       map.fitBounds(group.getBounds().pad(0.12));
+    }
+
+    function resetCompleted() {
+      localStorage.removeItem(storageKey);
+      updateMapStyles();
+      fitAll();
+      setStatus("Completed route legs have been reset.");
     }
 
     window.addEventListener("load", initMap);
